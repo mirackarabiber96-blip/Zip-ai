@@ -51,7 +51,7 @@ jobs:
             git ls-tree -r --name-only HEAD | grep -Ei '^[^/]+\.zip$' > /tmp/zip-list.txt || true
           fi
 
-          grep -Eiv '^(IşıkTaşıBoyutuV1\.zip|guc-modu-1\\.21\\.4\.zip|GeminiBiyomV1\.zip)$' /tmp/zip-list.txt > /tmp/zip-list-filtered.txt || true
+          grep -Eiv '^(IşıkTaşıBoyutuV1\.zip|guc-modu-1\.21\.4\.zip|GeminiBiyomV1\.zip)$' /tmp/zip-list.txt > /tmp/zip-list-filtered.txt || true
           mv /tmp/zip-list-filtered.txt /tmp/zip-list.txt
 
           echo "ZIP files selected for build:"
@@ -74,7 +74,7 @@ jobs:
             work="$RUNNER_TEMP/project-$name"
             mkdir -p "$work"
             unzip -q "$zipfile" -d "$work"
-            build_file="$(find "$work" -type f \\( -name build.gradle -o -name build.gradle.kts \\) -print -quit)"
+            build_file="$(find "$work" -type f \( -name build.gradle -o -name build.gradle.kts \) -print -quit)"
             if [[ -z "$build_file" ]]; then
               echo "::error::No Gradle build file found in $zipfile"
               failed=1
@@ -84,7 +84,7 @@ jobs:
             project_dir="$(dirname "$build_file")"
             if (cd "$project_dir" && gradle build --no-daemon); then
               mkdir -p "artifacts/$name"
-              find "$project_dir/build/libs" -maxdepth 1 -type f -name '*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' -exec cp {} "artifacts/$name/" \\; 2>/dev/null || true
+              find "$project_dir/build/libs" -maxdepth 1 -type f -name '*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' -exec cp {} "artifacts/$name/" \; 2>/dev/null || true
               if [[ -z "$(find "artifacts/$name" -type f -name '*.jar' -print -quit)" ]]; then
                 echo "::error::Build succeeded but no JAR was produced for $zipfile"
                 failed=1
