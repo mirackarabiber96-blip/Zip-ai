@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - '**.zip'
+      - '.github/workflows/build-any-zip.yml'
 
 permissions:
   contents: read
