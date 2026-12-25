@@ -38,20 +38,20 @@ jobs:
           : > /tmp/zip-list.txt
 
           if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
-            git ls-tree -r --name-only HEAD | grep -Ei '^[^/]+\\.zip$' > /tmp/zip-list.txt || true
+            git ls-tree -r --name-only HEAD | grep -Ei '^[^/]+\.zip$' > /tmp/zip-list.txt || true
           else
             BEFORE="${{ github.event.before }}"
             if [[ -n "$BEFORE" && ! "$BEFORE" =~ ^0+$ ]]; then
-              git diff --name-only "$BEFORE" "${GITHUB_SHA}" -- '*.zip' '*.ZIP' | grep -Ei '^[^/]+\\.zip$' > /tmp/zip-list.txt || true
+              git diff --name-only "$BEFORE" "${GITHUB_SHA}" -- '*.zip' '*.ZIP' | grep -Ei '^[^/]+\.zip$' > /tmp/zip-list.txt || true
             fi
           fi
 
           if [[ ! -s /tmp/zip-list.txt ]]; then
             echo "No changed root ZIP detected; scanning all root ZIP archives."
-            git ls-tree -r --name-only HEAD | grep -Ei '^[^/]+\\.zip$' > /tmp/zip-list.txt || true
+            git ls-tree -r --name-only HEAD | grep -Ei '^[^/]+\.zip$' > /tmp/zip-list.txt || true
           fi
 
-          grep -Eiv '^(IşıkTaşıBoyutuV1\\.zip|guc-modu-1\\.21\\.4\\.zip|GeminiBiyomV1\\.zip)$' /tmp/zip-list.txt > /tmp/zip-list-filtered.txt || true
+          grep -Eiv '^(IşıkTaşıBoyutuV1\.zip|guc-modu-1\\.21\\.4\.zip|GeminiBiyomV1\.zip)$' /tmp/zip-list.txt > /tmp/zip-list-filtered.txt || true
           mv /tmp/zip-list-filtered.txt /tmp/zip-list.txt
 
           echo "ZIP files selected for build:"
