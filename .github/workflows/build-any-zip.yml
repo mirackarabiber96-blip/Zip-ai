@@ -1,0 +1,97 @@
+name: Build Any Uploaded Fabric ZIP
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '**.zip'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.12'
+
+      - name: Find uploaded ZIP files
+        id: zips
+        shell: bash
+        run: |
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+            git ls-tree -r --name-only HEAD | grep -E '^[^/]+\.zip$' > /tmp/zip-list.txt || true
+          else
+            BEFORE="${{ github.event.before }}"
+            if [[ -z "$BEFORE" || "$BEFORE" =~ ^0+$ ]]; then
+              git ls-tree -r --name-only HEAD | grep -E '^[^/]+\.zip$' > /tmp/zip-list.txt || true
+            else
+              git diff --name-only "$BEFORE" "${GITHUB_SHA}" -- '*.zip' | grep -E '^[^/]+\.zip$' > /tmp/zip-list.txt || true
+            fi
+          fi
+          # These ZIPs already have dedicated workflows.
+          grep -v -E '^(IşıkTaşıBoyutuV1\.zip|guc-modu-1\.21\.4\.zip|GeminiBiyomV1\.zip)$' /tmp/zip-list.txt > /tmp/zip-list-filtered.txt || true
+          mv /tmp/zip-list-filtered.txt /tmp/zip-list.txt
+          cat /tmp/zip-list.txt
+          if [[ ! -s /tmp/zip-list.txt ]]; then
+            echo "No new ZIP files for this workflow."
+            exit 1
+          fi
+
+      - name: Build each uploaded ZIP
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p artifacts
+          failed=0
+          while IFS= read -r zipfile; do
+            [[ -z "$zipfile" ]] && continue
+            echo "::group::Building $zipfile"
+            name="${zipfile%.zip}"
+            work="$RUNNER_TEMP/project-$name"
+            mkdir -p "$work"
+            unzip -q "$zipfile" -d "$work"
+            project_dir="$(dirname "$(find "$work" -type f \\( -name build.gradle -o -name build.gradle.kts \\) -print -quit)")"
+            if [[ -z "$project_dir" || "$project_dir" == "." ]]; then
+              echo "::error::No Gradle build file found in $zipfile"
+              failed=1
+              echo "::endgroup::"
+              continue
+            fi
+            if (cd "$project_dir" && gradle build --no-daemon); then
+              mkdir -p "artifacts/$name"
+              find "$project_dir/build/libs" -maxdepth 1 -type f -name '*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' -exec cp {} "artifacts/$name/" \; 2>/dev/null || true
+              if [[ -z "$(find "artifacts/$name" -type f -name '*.jar' -print -quit)" ]]; then
+                echo "::error::Build succeeded but no JAR was produced for $zipfile"
+                failed=1
+              fi
+            else
+              echo "::error::Build failed for $zipfile"
+              failed=1
+            fi
+            echo "::endgroup::"
+          done < /tmp/zip-list.txt
+          if [[ "$failed" -ne 0 ]]; then
+            exit 1
+          fi
+
+      - name: Upload compiled JAR files
+        uses: actions/upload-artifact@v4
+        with:
+          name: compiled-fabric-mods
+          path: artifacts/**/*.jar
+          if-no-files-found: error
