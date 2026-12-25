@@ -33,22 +33,33 @@ jobs:
         id: zips
         shell: bash
         run: |
+          set -euo pipefail
+          : > /tmp/zip-list.txt
+
           if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
-            git ls-tree -r --name-only HEAD | grep -E '^[^/]+\.zip$' > /tmp/zip-list.txt || true
+            git ls-tree -r --name-only HEAD | grep -Ei '^[^/]+\.zip$' > /tmp/zip-list.txt || true
           else
             BEFORE="${{ github.event.before }}"
-            if [[ -z "$BEFORE" || "$BEFORE" =~ ^0+$ ]]; then
-              git ls-tree -r --name-only HEAD | grep -E '^[^/]+\.zip$' > /tmp/zip-list.txt || true
-            else
-              git diff --name-only "$BEFORE" "${GITHUB_SHA}" -- '*.zip' | grep -E '^[^/]+\.zip$' > /tmp/zip-list.txt || true
+            if [[ -n "$BEFORE" && ! "$BEFORE" =~ ^0+$ ]]; then
+              git diff --name-only "$BEFORE" "${GITHUB_SHA}" -- '*.zip' '*.ZIP' | grep -Ei '^[^/]+\.zip$' > /tmp/zip-list.txt || true
             fi
           fi
+
+          # If Git's push diff did not identify the renamed/uploaded archive,
+          # scan all ZIP archives in the repository root as a safe fallback.
+          if [[ ! -s /tmp/zip-list.txt ]]; then
+            echo "No changed root ZIP detected; scanning all root ZIP archives."
+            git ls-tree -r --name-only HEAD | grep -Ei '^[^/]+\.zip$' > /tmp/zip-list.txt || true
+          fi
+
           # These ZIPs already have dedicated workflows.
-          grep -v -E '^(IşıkTaşıBoyutuV1\.zip|guc-modu-1\.21\.4\.zip|GeminiBiyomV1\.zip)$' /tmp/zip-list.txt > /tmp/zip-list-filtered.txt || true
+          grep -Eiv '^(IşıkTaşıBoyutuV1\.zip|guc-modu-1\.21\.4\.zip|GeminiBiyomV1\.zip)$' /tmp/zip-list.txt > /tmp/zip-list-filtered.txt || true
           mv /tmp/zip-list-filtered.txt /tmp/zip-list.txt
+
+          echo "ZIP files selected for build:"
           cat /tmp/zip-list.txt
           if [[ ! -s /tmp/zip-list.txt ]]; then
-            echo "No new ZIP files for this workflow."
+            echo "::error::No eligible ZIP archives found in the repository root."
             exit 1
           fi
 
@@ -61,17 +72,18 @@ jobs:
           while IFS= read -r zipfile; do
             [[ -z "$zipfile" ]] && continue
             echo "::group::Building $zipfile"
-            name="${zipfile%.zip}"
+            name="${zipfile%.*}"
             work="$RUNNER_TEMP/project-$name"
             mkdir -p "$work"
             unzip -q "$zipfile" -d "$work"
-            project_dir="$(dirname "$(find "$work" -type f \( -name build.gradle -o -name build.gradle.kts \) -print -quit)")"
-            if [[ -z "$project_dir" || "$project_dir" == "." ]]; then
+            build_file="$(find "$work" -type f \( -name build.gradle -o -name build.gradle.kts \) -print -quit)"
+            if [[ -z "$build_file" ]]; then
               echo "::error::No Gradle build file found in $zipfile"
               failed=1
               echo "::endgroup::"
               continue
             fi
+            project_dir="$(dirname "$build_file")"
             if (cd "$project_dir" && gradle build --no-daemon); then
               mkdir -p "artifacts/$name"
               find "$project_dir/build/libs" -maxdepth 1 -type f -name '*.jar' ! -name '*-sources.jar' ! -name '*-javadoc.jar' -exec cp {} "artifacts/$name/" \; 2>/dev/null || true
