@@ -65,7 +65,7 @@ jobs:
             work="$RUNNER_TEMP/project-$name"
             mkdir -p "$work"
             unzip -q "$zipfile" -d "$work"
-            project_dir="$(dirname "$(find "$work" -type f \\( -name build.gradle -o -name build.gradle.kts \\) -print -quit)")"
+            project_dir="$(dirname "$(find "$work" -type f \( -name build.gradle -o -name build.gradle.kts \) -print -quit)")"
             if [[ -z "$project_dir" || "$project_dir" == "." ]]; then
               echo "::error::No Gradle build file found in $zipfile"
               failed=1
