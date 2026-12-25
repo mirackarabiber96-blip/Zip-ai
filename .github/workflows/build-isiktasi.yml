@@ -6,6 +6,7 @@ on:
     paths:
       - 'IşıkTaşıBoyutuV1.zip'
       - '.github/workflows/build-isiktasi.yml'
+      - '.github/workflows/build-isiktasi.yml'
 
 permissions:
   contents: read
